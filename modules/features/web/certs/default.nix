@@ -48,7 +48,7 @@
             group = cfg.default.group;
 
             dnsProvider = "cloudflare";
-            dnsPropagationCheck = true;
+            dnsAuthoritativePropagationCheck = true;
             environmentFile = cfg.cloudflareDnsApiTokenPath;
           };
 

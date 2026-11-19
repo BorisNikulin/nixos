@@ -121,7 +121,7 @@
 
           domain = "ldap.rhakotis.xyz";
           dnsProvider = "cloudflare";
-          dnsPropagationCheck = true;
+          dnsAuthoritativePropagationCheck = true;
           environmentFile = config.sops.secrets."cloudflare/dns_api_token".path;
         };
       };
