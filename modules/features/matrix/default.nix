@@ -9,6 +9,7 @@
     let
       cfg = config.services.matrix;
       keyFile = "/run/livekit.key";
+      livekitSettings = config.services.livekit.settings;
 
       matrixServerConfig = {
         "m.server" = "matrix.${cfg.domain}:443";
@@ -37,56 +38,13 @@
       };
 
       config = {
-        systemd.services.livekit = {
-          serviceConfig.LoadCredential =
-            let
-              certDir = config.security.acme.certs."livekit-turn.${cfg.domain}".directory;
-            in
-            [
-              "cert:${certDir}/cert.pem"
-              "key:${certDir}/key.pem"
-            ];
-          environment = {
-            # https://github.com/livekit/livekit/blob/35fe831f1d431bcc82021d1bf191327d366a7469/config-sample.yaml#L291
-            LIVEKIT_TURN_CERT = "%d/cert";
-            LIVEKIT_TURN_KEY = "%d/key";
-          };
-        };
-
         security.acme = {
           certs."matrix.${cfg.domain}" = {
             domain = "matrix.${cfg.domain}";
           };
-
-          certs."livekit-turn.${cfg.domain}" = {
-            domain = "livekit-turn.${cfg.domain}";
-
-            # group = config.systemd.services.livekit.serviceConfig.Group;
-            # group = "livekit";
-            reloadServices = [ config.systemd.services.livekit.name ];
-          };
         };
 
         services.caddy = {
-          # package = pkgs.caddy.withPlugins {
-          #   plugins = [ "github.com/mholt/caddy-l4@v0.1.2" ];
-          #   hash = "sha256-UIv8PxtJMlX7qClnPazFsSSl7G1BzsTT8VjrMIfB46Q=";
-          # };
-          # globalConfig = ''
-          #   servers {
-          #     listener_wrappers {
-          #       # intercept packets meant for the TURN domain first
-          #       # before forwarding other packets to "normal" HTTP listeners
-          #       layer4 {
-          #         @turn tls sni livekit-turn.${cfg.domain}
-          #         route @turn {
-          #           proxy localhost:${toString config.services.livekit.settings.turn.tls_port}
-          #         }
-          #       }
-          #       tls
-          #     }
-          #   }
-          # '';
           virtualHosts."${cfg.domain}" = {
             useACMEHost = config.certs.wildcard.acmeHost;
             extraConfig = ''
@@ -183,7 +141,7 @@
             room.auto_create = false;
 
             rtc = {
-              # make sure these ports are publically reachable
+              tcp_port = 7881; # default
               port_range_start = 50000;
               port_range_end = 50100;
             };
@@ -191,17 +149,24 @@
             turn = {
               enabled = true;
               udp_port = 3478;
-              tls_port = 5349;
 
               relay_range_start = 50300;
               relay_range_end = 50400;
-
-              domain = "livekit-turn.${cfg.domain}";
-
-              # cert_file = "/var/lib/acme/livekit-turn.${cfg.domain}/cert.pem";
-              # key_file = "/var/lib/acme/livekit-turn.${cfg.domain}/key.pem";
             };
           };
+        };
+
+        # livekit.enablefirewall only opens the settings.port port.
+        # Make sure these ports are publically reachable
+        networking.firewall = {
+          allowedTCPPorts = [ livekitSettings.rtc.tcp_port ];
+          allowedUDPPorts = [ livekitSettings.turn.udp_port ];
+          allowedUDPPortRanges = [
+            {
+              from = livekitSettings.turn.relay_range_start;
+              to = livekitSettings.turn.relay_range_end;
+            }
+          ];
         };
 
         services.lk-jwt-service = {
@@ -210,10 +175,16 @@
           livekitUrl = "wss://livekit.${cfg.domain}";
           inherit keyFile;
         };
-        # restrict access to livekit room creation to a homeserver
-        # systemd.services.lk-jwt-service.environment.LIVEKIT_FULL_ACCESS_HOMESERVERS = cfg.domain;
+        # Comma-separated homeservers that get full tokens (can publish media).
+        # Users from other servers join subscribe-only (listen-only calls).
+        # "*" or unset grants full access to everyone.
+        systemd.services.lk-jwt-service.environment.LIVEKIT_FULL_ACCESS_HOMESERVERS =
+          lib.concatStringsSep ","
+            [ cfg.domain ];
 
-        # generate the key when needed
+        # Generate the key when needed.
+        # See generated file for use with cli.
+        # Format is keyName: keySecret.
         systemd.services.livekit-key = {
           before = [
             config.systemd.services.lk-jwt-service.name
