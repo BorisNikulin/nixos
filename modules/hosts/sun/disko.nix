@@ -97,8 +97,13 @@
               };
             };
 
-            # Samsung 990 Pro 4T
-            samsung990Pro4t1 = mkZfsFastDisk "/dev/disk/by-id/nvme-eui.002538414144adbf";
+            # It droped out of the zfs pool... :/
+            # Looks like the known samsung faulty and permanent firmware issue (ver. 4B2QJXD7).
+            # At least it's within 5 years and 1% of the warranty TB written
+            # based on smart stats of the other mirror drive.
+            # TODO: Don't forget to fixup the network config as the stable interface name
+            #   ended up not being stable in the face of pci enumeration/count changing.
+            # samsung990Pro4t1 = mkZfsFastDisk "/dev/disk/by-id/nvme-eui.002538414144adbf";
             samsung990Pro4t2 = mkZfsFastDisk "/dev/disk/by-id/nvme-eui.002538414144ae76";
 
             # Ironwolf pro 18T
