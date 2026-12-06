@@ -27,6 +27,12 @@
           default = config.disko.devices.zpool.fast.datasets."encrypted/app/authelia".options.mountpoint;
           description = "Directory for the local sqlite session store and filesystem notifier.";
         };
+        matrix = {
+          clientSecret = lib.mkOption {
+            default = config.sops.secrets."matrix/client_secret_path".path;
+            type = lib.types.path;
+          };
+        };
       };
 
       config = {
@@ -38,10 +44,12 @@
           secrets = {
             jwtSecretFile = config.sops.secrets."authelia/jwt_secret".path;
             storageEncryptionKeyFile = config.sops.secrets."authelia/storage_key".path;
+            oidcHmacSecretFile = config.sops.secrets."authelia/oidc/hmac_secret".path;
+            oidcIssuerPrivateKeyFile = config.sops.secrets."authelia/oidc/jwk".path;
           };
 
           settings = {
-            log_level = "info";
+            log.level = "debug";
             server = {
               address = "tcp://${config.auth.forwardAuth.upstream}";
             };
@@ -80,6 +88,37 @@
                 # Required but overwritten by gmail via local postfix relay.
                 sender = "auth@${config.domain}";
                 subject = "[Rhakotis] {title}";
+              };
+            };
+            identity_providers = {
+              oidc = {
+                authorization_policies = {
+                  matrix_policy = {
+                    default_policy = "deny";
+                    rules = [
+                      {
+                        policy = "one_factor";
+                        subject = [
+                          "group:continuwuity"
+                        ];
+                      }
+                    ];
+                  };
+                };
+                clients = [
+                  {
+                    client_name = "continuwuity";
+                    client_id = config.services.matrix.oauth.clientId;
+                    client_secret = "$pbkdf2-sha512$310000$F2TvjLJ/eF7gqkBh5Dj8tw$oktTwLkR0Cumk.ReoN2jdPmI2dL/FNfymj9Lo/g6Z7s3Ko46vliOBrBhKJ0drAlhTQmlg95lN1UWsmF/vw2z0Q";
+                    redirect_uris = [ "https://matrix.${config.domain}/_continuwuity/oidc/complete" ];
+                    scopes = [
+                      "openid"
+                      "profile"
+                    ];
+                    # authorization_policy = "matrix_policy";
+                    authorization_policy = "one_factor";
+                  }
+                ];
               };
             };
             access_control = {

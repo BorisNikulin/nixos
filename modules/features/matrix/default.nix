@@ -33,7 +33,17 @@
             default = config.domain;
             type = lib.types.str;
           };
-
+          oauth = {
+            clientId = lib.mkOption {
+              default = "eESQLRTxkpzno9QwXGwCyGxekXT0HephNuLe3YQropNHKd9MioICykZoTQf4ilgFAZyqM4Sd";
+              type = lib.types.str;
+              readOnly = true;
+            };
+            clientSecretFile = lib.mkOption {
+              default = config.sops.secrets."matrix/client_secret".path;
+              type = lib.types.path;
+            };
+          };
         };
       };
 
@@ -97,6 +107,24 @@
                 foci = matrixClientConfig."org.matrix.msc4143.rtc_foci";
               };
 
+              well_known = {
+                # Also configures the url to link from clients.
+                # Eg. Element delete sesion -> redirect to web broswer.
+                client = "https://matrix.${cfg.domain}";
+              };
+
+              # log = "debug";
+              oauth.oidc = {
+                discovery_url = "https://auth.${cfg.domain}";
+                client_id = cfg.oauth.clientId;
+                client_secret_file = cfg.oauth.clientSecretFile;
+
+                prompt_for_localpart = false;
+                # Sync to provided claims every login
+                profile_key_import_mode = "on_login";
+                additional_scopes = [ "profile" ];
+              };
+
               # 5GiB
               max_request_size = 5368709120;
               # also allow sub domains
@@ -127,6 +155,7 @@
                 "man7.org"
                 "matrix.org"
                 "continuwuity.org"
+                "mozilla.org"
               ];
             };
           };

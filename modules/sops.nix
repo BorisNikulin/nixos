@@ -65,6 +65,22 @@
             owner = "authelia";
             restartUnits = [ "authelia.service" ];
           };
+          "authelia/oidc/hmac_secret" = lib.mkIf hasAuthelia {
+            owner = "authelia";
+            restartUnits = [ "authelia.service" ];
+          };
+          "authelia/oidc/jwk" = lib.mkIf hasAuthelia {
+            owner = "authelia";
+            restartUnits = [ "authelia.service" ];
+          };
+          "matrix/client_secret" = lib.mkIf config.services.matrix-continuwuity.enable {
+            owner = config.systemd.services.continuwuity.serviceConfig.User;
+            restartUnits = [ config.systemd.services.continuwuity.name ];
+          };
+          "matrix/client_secret_digest" = lib.mkIf config.services.matrix-continuwuity.enable {
+            owner = "authelia";
+            restartUnits = [ "authelia.service" ];
+          };
           "arr/prowlarr/api_key" = lib.mkIf config.services.prowlarr.enable {
           };
           "arr/radarr/api_key" = lib.mkIf config.services.recyclarr.enable {
