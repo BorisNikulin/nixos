@@ -173,7 +173,7 @@
       systemd.network = {
         enable = true;
         networks."10-lan" = {
-          matchConfig.Name = "enp6s0";
+          matchConfig.Name = "enp7s0";
           networkConfig = {
             # start a DHCP client for IPv4 addressing/routing
             DHCP = "ipv4";
