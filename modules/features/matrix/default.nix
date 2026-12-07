@@ -113,7 +113,7 @@
                 client = "https://matrix.${cfg.domain}";
               };
 
-              # log = "debug";
+              log = "debug";
               oauth.oidc = {
                 discovery_url = "https://auth.${cfg.domain}";
                 client_id = cfg.oauth.clientId;
@@ -122,7 +122,13 @@
                 prompt_for_localpart = false;
                 # Sync to provided claims every login
                 profile_key_import_mode = "on_login";
+                # c10y can only use the ID token which is not recomended and authelia does not do by default
+                # for now
+                # additional_scopes = [];
                 additional_scopes = [ "profile" ];
+
+                # defaults to c10y username to name claim (display_name attribute)
+                profile_key_map = { };
               };
 
               # 5GiB
