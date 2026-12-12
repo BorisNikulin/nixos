@@ -10,21 +10,6 @@
       cfg = config.services.matrix;
       keyFile = "/run/livekit.key";
       livekitSettings = config.services.livekit.settings;
-
-      matrixServerConfig = {
-        "m.server" = "matrix.${cfg.domain}:443";
-      };
-      matrixClientConfig = {
-        "m.homeserver" = {
-          base_url = "https://matrix.${cfg.domain}";
-        };
-        "org.matrix.msc4143.rtc_foci" = [
-          {
-            type = "livekit";
-            livekit_service_url = "https://livekit.${cfg.domain}";
-          }
-        ];
-      };
     in
     {
       options = {
@@ -33,6 +18,7 @@
             default = config.domain;
             type = lib.types.str;
           };
+          # TODO: Rename to OIDC
           oauth = {
             clientId = lib.mkOption {
               default = "eESQLRTxkpzno9QwXGwCyGxekXT0HephNuLe3YQropNHKd9MioICykZoTQf4ilgFAZyqM4Sd";
@@ -58,15 +44,8 @@
           virtualHosts."${cfg.domain}" = {
             useACMEHost = config.certs.wildcard.acmeHost;
             extraConfig = ''
-              handle /.well-known/matrix/server {
-                respond `${builtins.toJSON matrixServerConfig}`
-                header Content-Type application/json
-              }
-
-              handle /.well-known/matrix/client {
-                respond `${builtins.toJSON matrixClientConfig}`
-                header Content-Type application/json
-                header Access-Control-Allow-Origin *
+              handle /.well-known/matrix/* {
+                  reverse_proxy http://localhost:6167
               }
 
               log_skip /.well-known*
@@ -101,19 +80,32 @@
               allow_registration = false;
               allow_encryption = true;
               allow_federation = true;
-              trusted_servers = [ "matrix.org" ];
+
+              request_ip_sources = [
+                "x_forwarded_for"
+                "direct"
+              ];
+              trusted_servers = [
+                "matrix.org"
+                "continuwuity.org"
+              ];
 
               matrix_rtc = {
-                foci = matrixClientConfig."org.matrix.msc4143.rtc_foci";
+                foci = [
+                  {
+                    type = "livekit";
+                    livekit_service_url = "https://livekit.${cfg.domain}";
+                  }
+                ];
               };
 
               well_known = {
                 # Also configures the url to link from clients.
                 # Eg. Element delete sesion -> redirect to web broswer.
                 client = "https://matrix.${cfg.domain}";
+                server = "matrix.${cfg.domain}:443";
               };
 
-              log = "debug";
               oauth.oidc = {
                 discovery_url = "https://auth.${cfg.domain}";
                 client_id = cfg.oauth.clientId;
@@ -122,9 +114,6 @@
                 prompt_for_localpart = false;
                 # Sync to provided claims every login
                 profile_key_import_mode = "on_login";
-                # c10y can only use the ID token which is not recomended and authelia does not do by default
-                # for now
-                # additional_scopes = [];
                 additional_scopes = [ "profile" ];
 
                 # defaults to c10y username to name claim (display_name attribute)
@@ -162,6 +151,49 @@
                 "matrix.org"
                 "continuwuity.org"
                 "mozilla.org"
+              ];
+            };
+          };
+        };
+
+        # TODO: Need to setup this as an oidc auto policy create
+        #   as the current auth framework does't create oidc policy's.
+        # Call it just continuwuity? continuwuity-oidc? continuwuity-access?
+        services.lldap.bootstrap.groups = {
+          "continuwuity-access" = { };
+        };
+
+        services.authelia.instances.main.settings = {
+          identity_providers = {
+            oidc = {
+              # TODO: update our auth framework to support oidc policy's and create groups for that use case.
+              authorization_policies = {
+                continuwuity = {
+                  default_policy = "deny";
+                  rules = [
+                    {
+                      policy = "one_factor";
+                      subject = [
+                        "group:continuwuity-access"
+                      ];
+                    }
+                  ];
+                };
+              };
+              clients = [
+                {
+                  client_name = "continuwuity";
+                  client_id = cfg.oauth.clientId;
+                  client_secret = "$pbkdf2-sha512$310000$F2TvjLJ/eF7gqkBh5Dj8tw$oktTwLkR0Cumk.ReoN2jdPmI2dL/FNfymj9Lo/g6Z7s3Ko46vliOBrBhKJ0drAlhTQmlg95lN1UWsmF/vw2z0Q";
+                  redirect_uris = [ "https://matrix.${config.domain}/_continuwuity/oidc/complete" ];
+                  scopes = [
+                    "openid"
+                    "profile"
+                  ];
+                  # c10y only supports claims in the ID token for now
+                  claims_policy = "backwards_compat_for_no_userinfo";
+                  authorization_policy = "continuwuity";
+                }
               ];
             };
           };

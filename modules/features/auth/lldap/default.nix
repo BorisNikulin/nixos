@@ -181,10 +181,11 @@
               LLDAP_ADMIN_PASSWORD_FILE=${config.sops.secrets."lldap/admin_pass".path}
               USER_CONFIGS_DIR=${configs}/users
               GROUP_CONFIGS_DIR=${configs}/groups
-              # Note there is per config type cleanup
-              # which can be desirable if you do not want to delete manually added users.
-              # This enables cleanup (deletion) of all types such as users, groups, and user group inclusion.
-              DO_CLEANUP=true
+              # Don't delete users not defined via bootstrap.
+              # Those that are defined, delete undeclared group membership.
+              # All groups need to be defined via bootstrap.
+              DO_CLEANUP_GROUPS=true
+              DO_CLEANUP_GROUP_MEMBERSHIP=true
             '')
           ];
           script = ''

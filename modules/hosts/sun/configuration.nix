@@ -132,12 +132,6 @@
       # directory and set user passwords; lldap_password_manager grants reads
       # plus password changes (no general write, no admin).
       services.lldap.bootstrap.users = {
-        "bind-authelia" = {
-          email = "bind-authelia@rhakotis.xyz";
-          groups = [ "lldap_password_manager" ];
-          password_file = config.sops.secrets."lldap/bind_pass/authelia".path;
-        };
-
         focu5 = {
           email = "NikulinBE@gmail.com";
           displayName = "Boris";
@@ -147,6 +141,8 @@
             prowlarr.groups.admin
             qb.groups.admin
             grafana.groups.view
+            "continuwuity-access"
+            "jellyfin-access"
           ];
           password_file = config.sops.secrets."lldap/user_pass/focu5".path;
         };
@@ -161,6 +157,31 @@
         dataDir = config.disko.devices.zpool.fast.datasets."encrypted/app/jellyfin".options.mountpoint;
         cacheDir =
           config.disko.devices.zpool.fast.datasets."encrypted/app/jellyfin".options.mountpoint + "/cache";
+      };
+
+      # For ldap auth plugin.
+      # Requires UI config of plugin unfortunately.
+      # https://github.com/lldap/lldap/blob/main/example_configs/jellyfin.md
+      services.lldap.bootstrap = {
+        users = {
+          "bind-jellyfin" = {
+            email = "bind-jellyfin@rhakotis.xyz";
+            groups = [ "lldap_password_manager" ];
+            password_file = config.sops.secrets."lldap/bind_pass/jellyfin".path;
+          };
+        };
+        # Used for ldap queries.
+        groups = {
+          "jellyfin-access" = { };
+          # Note that this does not imply being a jellyfin user/viewer and requires that group too.
+          "jellyfin-admin" = { };
+        };
+      };
+      # Jelyfin doesn't have a seperate cert domain name option
+      # so it validates against the domain provided which must be ldap.rhakotis.xyz
+      # TODO? Move this to lldap module since this can be useful for anyone using ldap.
+      networking.hosts = {
+        "127.0.0.1" = [ "ldap.rhakotis.xyz" ];
       };
 
       networking.hostName = "sun";

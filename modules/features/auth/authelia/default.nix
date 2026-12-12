@@ -36,6 +36,14 @@
       };
 
       config = {
+        services.lldap.bootstrap.users = {
+          "bind-authelia" = {
+            email = "bind-authelia@rhakotis.xyz";
+            groups = [ "lldap_password_manager" ];
+            password_file = config.sops.secrets."lldap/bind_pass/authelia".path;
+          };
+        };
+
         services.authelia.instances.main = {
           enable = true;
           # Sets user and group suffix or authelia if empty and our secrets use authelia owner.
@@ -49,7 +57,6 @@
           };
 
           settings = {
-            log.level = "debug";
             server = {
               address = "tcp://${config.auth.forwardAuth.upstream}";
             };
@@ -92,19 +99,6 @@
             };
             identity_providers = {
               oidc = {
-                authorization_policies = {
-                  matrix_policy = {
-                    default_policy = "deny";
-                    rules = [
-                      {
-                        policy = "one_factor";
-                        subject = [
-                          "group:continuwuity"
-                        ];
-                      }
-                    ];
-                  };
-                };
                 claims_policies = {
                   # Avoid using this if possible
                   backwards_compat_for_no_userinfo = {
@@ -119,23 +113,6 @@
                     ];
                   };
                 };
-                clients = [
-                  {
-                    client_name = "continuwuity";
-                    client_id = config.services.matrix.oauth.clientId;
-                    client_secret = "$pbkdf2-sha512$310000$F2TvjLJ/eF7gqkBh5Dj8tw$oktTwLkR0Cumk.ReoN2jdPmI2dL/FNfymj9Lo/g6Z7s3Ko46vliOBrBhKJ0drAlhTQmlg95lN1UWsmF/vw2z0Q";
-                    redirect_uris = [ "https://matrix.${config.domain}/_continuwuity/oidc/complete" ];
-                    scopes = [
-                      # c10y only supports claims in the ID token for now
-                      "openid"
-                      "profile"
-                    ];
-                    claims_policy = "backwards_compat_for_no_userinfo";
-                    # this works but i need to add that group to this nix config
-                    # authorization_policy = "matrix_policy";
-                    authorization_policy = "one_factor";
-                  }
-                ];
               };
             };
             access_control = {

@@ -51,6 +51,8 @@
           };
           "lldap/bind_pass/authelia" = lib.mkIf config.services.lldap.enable {
           };
+          "lldap/bind_pass/jellyfin" = lib.mkIf config.services.lldap.enable {
+          };
           "lldap/user_pass/focu5" = lib.mkIf config.services.lldap.enable { };
           "authelia/ldap_bind_password" = lib.mkIf hasAuthelia {
             key = "lldap/bind_pass/authelia";
